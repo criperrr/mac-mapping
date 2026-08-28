@@ -1,0 +1,613 @@
+[
+  {
+    "ip": "10.153.0.39",
+    "mac": "10:B5:88:6A:92:08",
+    "vendor": "Apple",
+    "name": "MAC303 [10:b5:88:6a:92:08]",
+    "hostname": "MAC303",
+    "model": null,
+    "osxvers": null,
+    "uuid": "7BBB17A2-3804-5202-B8F7-9ADAAA71F82D",
+    "ipv6": null,
+    "txt": {
+      "uuid": "7BBB17A2-3804-5202-B8F7-9ADAAA71F82D"
+    },
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.122",
+    "mac": "10:BD:3A:63:45:8B",
+    "vendor": "Apple",
+    "name": "MacBook Air de MAC302 [10:bd:3a:63:45:8b]",
+    "hostname": "MacBook-Air-de-MAC302",
+    "model": null,
+    "osxvers": null,
+    "uuid": "BC4AC08E-57CD-59DF-B0D9-1CE51282AC51",
+    "ipv6": "fe80::867:c9c9:8a1b:1c97",
+    "txt": {
+      "uuid": "BC4AC08E-57CD-59DF-B0D9-1CE51282AC51"
+    },
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.124",
+    "mac": "10:BD:3A:68:B9:FA",
+    "vendor": "Apple",
+    "name": "MAC304 [10:bd:3a:68:b9:fa]",
+    "hostname": "MAC304",
+    "model": null,
+    "osxvers": null,
+    "uuid": "BA2C79BA-4BF3-5C0B-AE06-E7883178C031",
+    "ipv6": "fe80::a1:dc13:5756:300a",
+    "txt": {
+      "uuid": "BA2C79BA-4BF3-5C0B-AE06-E7883178C031"
+    },
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.126",
+    "mac": "10:BD:3A:5D:9A:B6",
+    "vendor": "Apple",
+    "name": "MAC306 [10:bd:3a:5d:9a:b6]",
+    "hostname": "MAC306",
+    "model": null,
+    "osxvers": null,
+    "uuid": "252601E7-EDA8-5D3B-A3FD-7F5F3DFDE1A3",
+    "ipv6": "fe80::182d:804a:78b8:ea26",
+    "txt": {
+      "uuid": "252601E7-EDA8-5D3B-A3FD-7F5F3DFDE1A3"
+    },
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.132",
+    "mac": "10:BD:3A:6B:A4:2D",
+    "vendor": "Apple",
+    "name": "MAC312 [10:bd:3a:6b:a4:2d]",
+    "hostname": "MAC312",
+    "model": null,
+    "osxvers": null,
+    "uuid": "CC5DD8B6-A170-577F-A3D7-CB4266EA2E99",
+    "ipv6": "fe80::108a:eac6:f22b:78b5",
+    "txt": {
+      "uuid": "CC5DD8B6-A170-577F-A3D7-CB4266EA2E99"
+    },
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.133",
+    "mac": "10:BD:3A:5E:02:B6",
+    "vendor": "Apple",
+    "name": "MAC313 [10:bd:3a:5e:02:b6]",
+    "hostname": "MAC313",
+    "model": null,
+    "osxvers": null,
+    "uuid": "C05C7625-8D80-52E2-A1C4-B57865BEAA53",
+    "ipv6": "fe80::cc7:b00c:c06f:3962",
+    "txt": {
+      "uuid": "C05C7625-8D80-52E2-A1C4-B57865BEAA53"
+    },
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.134",
+    "mac": "10:BD:3A:5D:AA:81",
+    "vendor": "Apple",
+    "name": "MAC314 [10:bd:3a:5d:aa:81]",
+    "hostname": "MAC314",
+    "model": null,
+    "osxvers": null,
+    "uuid": "ED60E2FF-ACED-5372-B764-7E87E055A053",
+    "ipv6": "fe80::2c:3e15:73f4:2bef",
+    "txt": {
+      "uuid": "ED60E2FF-ACED-5372-B764-7E87E055A053"
+    },
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.137",
+    "mac": "10:BD:3A:63:F0:09",
+    "vendor": "Apple",
+    "name": "MacBook Air de MAC317 [10:bd:3a:63:f0:09]",
+    "hostname": "MacBook-Air-de-MAC317",
+    "model": null,
+    "osxvers": null,
+    "uuid": "3132053E-CE09-5F5A-A740-D90EEA82D9C4",
+    "ipv6": "fe80::c15:f16e:3189:820e",
+    "txt": {
+      "uuid": "3132053E-CE09-5F5A-A740-D90EEA82D9C4"
+    },
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.138",
+    "mac": "10:BD:3A:62:36:F2",
+    "vendor": "Apple",
+    "name": "MAC318 [10:bd:3a:62:36:f2]",
+    "hostname": "MAC318",
+    "model": null,
+    "osxvers": null,
+    "uuid": "21B1B6EE-3E25-5F1F-8E7E-D48F8F7DD776",
+    "ipv6": "fe80::18c3:f0a7:a268:84f9",
+    "txt": {
+      "uuid": "21B1B6EE-3E25-5F1F-8E7E-D48F8F7DD776"
+    },
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.142",
+    "mac": "10:B5:88:64:F4:F6",
+    "vendor": "Apple",
+    "name": null,
+    "hostname": null,
+    "model": null,
+    "osxvers": null,
+    "uuid": null,
+    "ipv6": null,
+    "txt": {},
+    "openPorts": [],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.143",
+    "mac": "10:BD:3A:61:B5:04",
+    "vendor": "Apple",
+    "name": null,
+    "hostname": null,
+    "model": null,
+    "osxvers": null,
+    "uuid": null,
+    "ipv6": null,
+    "txt": {},
+    "openPorts": [],
+    "isLocal": true
+  },
+  {
+    "ip": "10.153.0.147",
+    "mac": "10:BD:3A:6E:22:0F",
+    "vendor": "Apple",
+    "name": "MacBook Air de MAC407 [10:bd:3a:6e:22:0f]",
+    "hostname": "MacBook-Air-de-MAC407",
+    "model": null,
+    "osxvers": null,
+    "uuid": "012ACC3A-CED5-598B-B38E-0BFF18A3E9F1",
+    "ipv6": "fe80::8cc:f069:fcd7:2474",
+    "txt": {
+      "uuid": "012ACC3A-CED5-598B-B38E-0BFF18A3E9F1"
+    },
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.148",
+    "mac": "70:AE:D5:3B:11:74",
+    "vendor": "Apple",
+    "name": "MacBook Air [70:ae:d5:3b:11:74]",
+    "hostname": "MacBook-Air-2",
+    "model": "MacBookAir10,1",
+    "osxvers": "24",
+    "uuid": "E2811143-47AF-569B-9DA9-E6FBD8E224D0",
+    "ipv6": "fe80::14ea:b716:7a70:5474",
+    "txt": {
+      "uuid": "E2811143-47AF-569B-9DA9-E6FBD8E224D0",
+      "model": "MacBookAir10,1",
+      "osxvers": "24",
+      "icolor": "2"
+    },
+    "openPorts": [
+      {
+        "port": 5900,
+        "protocol": "tcp",
+        "service": "vnc"
+      },
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.149",
+    "mac": "10:B5:88:60:D7:FE",
+    "vendor": "Apple",
+    "name": "MAC409 [10:b5:88:60:d7:fe]",
+    "hostname": "MAC409",
+    "model": null,
+    "osxvers": null,
+    "uuid": "1024EB19-2048-5BCA-97B5-32C5208FC131",
+    "ipv6": "fe80::ea:777e:ec5c:bc72",
+    "txt": {
+      "uuid": "1024EB19-2048-5BCA-97B5-32C5208FC131"
+    },
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.150",
+    "mac": "10:B5:88:67:BD:26",
+    "vendor": "Apple",
+    "name": "MacBook Air de MAC410 [10:b5:88:67:bd:26]",
+    "hostname": "MacBook-Air-de-MAC410",
+    "model": null,
+    "osxvers": null,
+    "uuid": "9740F11F-6722-53F3-ADF1-73C342B250F7",
+    "ipv6": "fe80::14ac:f7b6:3403:2aeb",
+    "txt": {
+      "uuid": "9740F11F-6722-53F3-ADF1-73C342B250F7"
+    },
+    "openPorts": [
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.151",
+    "mac": "10:BD:3A:5C:F6:F6",
+    "vendor": "Apple",
+    "name": "MAC411 [10:bd:3a:5c:f6:f6]",
+    "hostname": "MAC411",
+    "model": null,
+    "osxvers": null,
+    "uuid": "7AF6E372-1F82-580C-A1F5-D0B49C26875C",
+    "ipv6": "fe80::c42:a166:b715:904b",
+    "txt": {
+      "uuid": "7AF6E372-1F82-580C-A1F5-D0B49C26875C"
+    },
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.152",
+    "mac": "70:AE:D5:4F:AF:46",
+    "vendor": "Apple",
+    "name": "MacBook Air de MAC412 [70:ae:d5:4f:af:46]",
+    "hostname": "MacBook-Air-de-MAC412",
+    "model": null,
+    "osxvers": null,
+    "uuid": "65103004-8AFD-5F9E-A84F-EA5AA7416F41",
+    "ipv6": "fe80::c0e:2515:197e:9809",
+    "txt": {
+      "uuid": "65103004-8AFD-5F9E-A84F-EA5AA7416F41"
+    },
+    "openPorts": [
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.153",
+    "mac": "10:BD:3A:6C:27:A1",
+    "vendor": "Apple",
+    "name": "MacBook Air de MAC413 [10:bd:3a:6c:27:a1]",
+    "hostname": "MacBook-Air-de-MAC413",
+    "model": "MacBookAir10,1",
+    "osxvers": "25",
+    "uuid": "2941A745-40D9-55F7-8AE8-B2A0D3A908B6",
+    "ipv6": "fe80::9:80f6:60b:2107",
+    "txt": {
+      "uuid": "2941A745-40D9-55F7-8AE8-B2A0D3A908B6",
+      "model": "MacBookAir10,1",
+      "osxvers": "25",
+      "icolor": "2"
+    },
+    "openPorts": [
+      {
+        "port": 22,
+        "protocol": "tcp",
+        "service": "ssh"
+      },
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.154",
+    "mac": "10:B5:88:79:E3:8B",
+    "vendor": "Apple",
+    "name": "MacBook Air de MAC414 [10:b5:88:79:e3:8b]",
+    "hostname": "MacBook-Air-de-MAC414",
+    "model": null,
+    "osxvers": null,
+    "uuid": "711888BB-6C7E-52AE-B0F5-CAF7EAFD9527",
+    "ipv6": "fe80::108c:c2a9:ded8:125",
+    "txt": {
+      "uuid": "711888BB-6C7E-52AE-B0F5-CAF7EAFD9527"
+    },
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.155",
+    "mac": "10:B5:88:63:75:87",
+    "vendor": "Apple",
+    "name": "MacBook Air de MAC415 [10:b5:88:63:75:87]",
+    "hostname": "MacBook-Air-de-MAC415",
+    "model": null,
+    "osxvers": null,
+    "uuid": "6C1BC136-C317-577E-BF01-C71D40B92A3A",
+    "ipv6": "fe80::1c45:7d0f:5ccf:72c0",
+    "txt": {
+      "uuid": "6C1BC136-C317-577E-BF01-C71D40B92A3A"
+    },
+    "openPorts": [
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.156",
+    "mac": "10:BD:3A:62:61:02",
+    "vendor": "Apple",
+    "name": "MAC416 [10:bd:3a:62:61:02]",
+    "hostname": "MAC416",
+    "model": null,
+    "osxvers": null,
+    "uuid": "531420FA-E907-5341-99BD-53CFB07EE8A2",
+    "ipv6": "fe80::1ca8:49f7:549e:f921",
+    "txt": {
+      "uuid": "531420FA-E907-5341-99BD-53CFB07EE8A2"
+    },
+    "openPorts": [
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.157",
+    "mac": "70:AE:D5:3B:A4:7E",
+    "vendor": "Apple",
+    "name": "MacBook Air de MAC417 [70:ae:d5:3b:a4:7e]",
+    "hostname": "MacBook-Air-de-MAC417",
+    "model": null,
+    "osxvers": null,
+    "uuid": "B5DB01A5-2A85-5096-A180-8DE29E572F2D",
+    "ipv6": "fe80::8f1:a5d9:5c2c:7b03",
+    "txt": {
+      "uuid": "B5DB01A5-2A85-5096-A180-8DE29E572F2D"
+    },
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.158",
+    "mac": "10:BD:3A:5F:4D:C4",
+    "vendor": "Apple",
+    "name": "MacBook Air de MAC418 [10:bd:3a:5f:4d:c4]",
+    "hostname": "MacBook-Air-de-MAC418",
+    "model": null,
+    "osxvers": null,
+    "uuid": "1E65B1EA-D0C4-5342-943A-ABD95C78BA89",
+    "ipv6": "fe80::8ea:b10f:f441:e06f",
+    "txt": {
+      "uuid": "1E65B1EA-D0C4-5342-943A-ABD95C78BA89"
+    },
+    "openPorts": [
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  },
+  {
+    "ip": "10.153.0.169",
+    "mac": "10:BD:3A:60:9B:CF",
+    "vendor": "Apple",
+    "name": null,
+    "hostname": null,
+    "model": null,
+    "osxvers": null,
+    "uuid": null,
+    "ipv6": null,
+    "txt": {},
+    "openPorts": [
+      {
+        "port": 137,
+        "protocol": "udp",
+        "service": "netbios-ns"
+      },
+      {
+        "port": 5353,
+        "protocol": "udp",
+        "service": "zeroconf"
+      }
+    ],
+    "isLocal": false
+  }
+]

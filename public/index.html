@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MacLab Control - Gestão de Laboratórios de MacBooks</title>
+  
+  <!-- Google Fonts & Tailwind CSS -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            },
+            mac: {
+              online: '#10b981',
+              ssh: '#06b6d4',
+              offline: '#64748b',
+              current: '#a855f7',
+              dark: '#0f172a',
+              card: '#1e293b',
+              border: '#334155'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- xterm.js CDN for Web Terminal -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm-addon-web-links@0.9.0/lib/xterm-addon-web-links.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- TOP NAVIGATION / HEADER -->
+  <header class="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+    <!-- Brand & System Summary -->
+    <div class="flex items-center gap-4">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 text-white font-bold">
+        <i data-lucide="layout-grid" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-extrabold text-lg tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-200 to-indigo-300">
+            MacLab Control
+          </h1>
+          <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+            Laboratórios CTI
+          </span>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-slate-400 font-mono">
+          <span id="header-host-info" class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Host: <strong class="text-slate-200" id="current-hostname">Carregando...</strong>
+          </span>
+          <span>•</span>
+          <span id="current-ip" class="text-slate-300">IP: ...</span>
+          <span>•</span>
+          <span id="current-user-badge" class="text-purple-400 font-bold">root</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex items-center bg-slate-950/70 p-1 rounded-xl border border-slate-800 text-sm font-medium">
+      <button onclick="switchTab('room4')" id="tab-btn-room4" class="nav-tab active px-4 py-1.5 rounded-lg transition-all flex items-center gap-2">
+        <i data-lucide="columns-3" class="w-4 h-4 text-indigo-400"></i>
+        <span>Sala 4 <small class="text-slate-400 font-normal">(402-418)</small></span>
+      </button>
+      <button onclick="switchTab('room3')" id="tab-btn-room3" class="nav-tab px-4 py-1.5 rounded-lg transition-all flex items-center gap-2 text-slate-400 hover:text-slate-200">
+        <i data-lucide="flip-horizontal" class="w-4 h-4 text-emerald-400"></i>
+        <span>Sala 3 <small class="text-slate-400 font-normal">(302-318)</small></span>
+      </button>
+      <button onclick="switchTab('all-rooms')" id="tab-btn-all-rooms" class="nav-tab px-4 py-1.5 rounded-lg transition-all flex items-center gap-2 text-slate-400 hover:text-slate-200">
+        <i data-lucide="grid-2x2" class="w-4 h-4 text-cyan-400"></i>
+        <span>Visão Global</span>
+      </button>
+      <button onclick="switchTab('terminal')" id="tab-btn-terminal" class="nav-tab px-4 py-1.5 rounded-lg transition-all flex items-center gap-2 text-slate-400 hover:text-slate-200">
+        <i data-lucide="terminal-square" class="w-4 h-4 text-purple-400"></i>
+        <span>Terminal Local (mac403)</span>
+      </button>
+      <button onclick="switchTab('routines')" id="tab-btn-routines" class="nav-tab px-4 py-1.5 rounded-lg transition-all flex items-center gap-2 text-slate-400 hover:text-slate-200">
+        <i data-lucide="terminal" class="w-4 h-4 text-amber-400"></i>
+        <span>Banco de Rotinas</span>
+      </button>
+      <button onclick="switchTab('history')" id="tab-btn-history" class="nav-tab px-4 py-1.5 rounded-lg transition-all flex items-center gap-2 text-slate-400 hover:text-slate-200">
+        <i data-lucide="clock" class="w-4 h-4 text-purple-400"></i>
+        <span>Histórico</span>
+      </button>
+    </nav>
+
+    <!-- Top Quick Action Buttons -->
+    <div class="flex items-center gap-2.5">
+      <!-- Local Terminal Launcher -->
+      <button onclick="openLocalTerminal()" class="px-3.5 py-1.5 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 font-semibold text-xs transition-all flex items-center gap-2 shadow-sm">
+        <i data-lucide="terminal" class="w-4 h-4 text-purple-400"></i>
+        <span>Abrir Terminal Local</span>
+      </button>
+
+      <!-- Batch Execution Trigger -->
+      <button onclick="openBatchModal()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all flex items-center gap-2 shadow-md shadow-indigo-600/20">
+        <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+        <span>Executar em Lote</span>
+      </button>
+
+      <!-- Scan Network Trigger -->
+      <button onclick="triggerNetworkScan()" id="btn-scan-network" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs transition-all flex items-center gap-2">
+        <i data-lucide="radar" class="w-4 h-4 text-cyan-400" id="scan-icon"></i>
+        <span id="scan-btn-text">Escanear Rede</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- PROGRESS BAR (FOR NETWORK SCANNING / BATCH RUNS) -->
+  <div id="global-progress-bar" class="hidden bg-slate-900 border-b border-indigo-500/30 px-6 py-2">
+    <div class="flex items-center justify-between text-xs mb-1.5 font-medium">
+      <span id="progress-status-text" class="text-indigo-300 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-indigo-400 animate-ping"></span>
+        Escaneando rede...
+      </span>
+      <span id="progress-percent" class="text-slate-400 font-mono">0%</span>
+    </div>
+    <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+      <div id="progress-fill" class="bg-gradient-to-r from-indigo-500 via-cyan-400 to-emerald-400 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+    </div>
+  </div>
+
+  <!-- MAIN VIEW CONTAINER -->
+  <main class="flex-1 p-6 max-w-[1600px] w-full mx-auto">
+
+    <!-- ========================================================================= -->
+    <!-- TAB 1: SALA 4 (MAC402 a MAC418)                                          -->
+    <!-- ========================================================================= -->
+    <section id="view-room4" class="tab-view active space-y-6">
+      <!-- Classroom Header / Blackboard -->
+      <div class="relative overflow-hidden rounded-2xl bg-gradient-to-b from-slate-850 to-slate-900 border border-slate-800 p-5 text-center shadow-xl">
+        <div class="absolute -right-10 -top-10 w-40 h-40 bg-indigo-500/5 rounded-full blur-2xl"></div>
+        <div class="flex items-center justify-between max-w-4xl mx-auto mb-2">
+          <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <span class="w-2.5 h-2.5 rounded-sm bg-indigo-500"></span>
+            Laboratório 4 (MAC402 a MAC418)
+          </div>
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-xs font-mono font-semibold">
+            <i data-lucide="presentation" class="w-4 h-4"></i>
+            LOUSA & PROJETOR (FRENTE DA SALA)
+          </div>
+          <div class="text-xs text-slate-400">
+            <span id="room4-online-count" class="font-bold text-emerald-400">0</span> online de 17
+          </div>
+        </div>
+        <div class="w-full max-w-4xl mx-auto h-2 bg-gradient-to-r from-emerald-500/10 via-emerald-500/60 to-emerald-500/10 rounded-full"></div>
+      </div>
+
+      <!-- Room 4 Grid Layout -->
+      <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 shadow-2xl backdrop-blur-sm">
+        <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-800 text-xs text-slate-400 font-medium">
+          <div class="flex items-center gap-8">
+            <span>👈 FILEIRA ESQUERDA (3 MACBOOKS POR BANCADA)</span>
+          </div>
+          <div class="flex items-center gap-2 font-mono text-indigo-400">
+            <i data-lucide="footprints" class="w-3.5 h-3.5"></i>
+            <span>CORREDOR CENTRAL</span>
+          </div>
+          <div>
+            <span>FILEIRA DIREITA (1 MACBOOK) 👉</span>
+          </div>
+        </div>
+
+        <!-- Render Target for Room 4 Rows -->
+        <div id="room4-grid" class="space-y-4">
+          <!-- Dynamically populated rows -->
+          <div class="text-center py-12 text-slate-500">Carregando layout da Sala 4...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 2: SALA 3 (ESPELHADA: MAC302 a MAC318)                                -->
+    <!-- ========================================================================= -->
+    <section id="view-room3" class="tab-view hidden space-y-6">
+      <!-- Classroom Header / Blackboard -->
+      <div class="relative overflow-hidden rounded-2xl bg-gradient-to-b from-slate-850 to-slate-900 border border-slate-800 p-5 text-center shadow-xl">
+        <div class="absolute -left-10 -top-10 w-40 h-40 bg-emerald-500/5 rounded-full blur-2xl"></div>
+        <div class="flex items-center justify-between max-w-4xl mx-auto mb-2">
+          <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>
+            Laboratório 3 (MAC302 a MAC318 Espelhado)
+          </div>
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-xs font-mono font-semibold">
+            <i data-lucide="presentation" class="w-4 h-4"></i>
+            LOUSA & PROJETOR (FRENTE DA SALA)
+          </div>
+          <div class="text-xs text-slate-400">
+            <span id="room3-online-count" class="font-bold text-emerald-400">0</span> online de 17
+          </div>
+        </div>
+        <div class="w-full max-w-4xl mx-auto h-2 bg-gradient-to-r from-emerald-500/10 via-emerald-500/60 to-emerald-500/10 rounded-full"></div>
+      </div>
+
+      <!-- Room 3 Grid Layout (Mirrored) -->
+      <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 shadow-2xl backdrop-blur-sm">
+        <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-800 text-xs text-slate-400 font-medium">
+          <div>
+            <span>👈 FILEIRA ESQUERDA (1 MACBOOK)</span>
+          </div>
+          <div class="flex items-center gap-2 font-mono text-emerald-400">
+            <i data-lucide="footprints" class="w-3.5 h-3.5"></i>
+            <span>CORREDOR CENTRAL</span>
+          </div>
+          <div>
+            <span>FILEIRA DIREITA (3 MACBOOKS POR BANCADA) 👉</span>
+          </div>
+        </div>
+
+        <!-- Render Target for Room 3 Rows -->
+        <div id="room3-grid" class="space-y-4">
+          <!-- Dynamically populated rows -->
+          <div class="text-center py-12 text-slate-500">Carregando layout da Sala 3...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 3: VISÃO GLOBAL (AMBAS AS SALAS LADO A LADO)                          -->
+    <!-- ========================================================================= -->
+    <section id="view-all-rooms" class="tab-view hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Mini Sala 4 -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl">
+          <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-800">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-indigo-500"></span>
+              <h2 class="font-bold text-base">Sala 4 (402 - 418 | 17 Macs)</h2>
+            </div>
+            <button onclick="switchTab('room4')" class="text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1">
+              Ver Detalhada <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div id="overview-room4-grid" class="space-y-3"></div>
+        </div>
+
+        <!-- Mini Sala 3 -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl">
+          <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-800">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+              <h2 class="font-bold text-base">Sala 3 (302 - 318 | 17 Macs)</h2>
+            </div>
+            <button onclick="switchTab('room3')" class="text-xs text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-1">
+              Ver Detalhada <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div id="overview-room3-grid" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 4: EMULADOR DE TERMINAL DEDICADO DO MACBOOK                           -->
+    <!-- ========================================================================= -->
+    <section id="view-terminal" class="tab-view hidden space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col h-[calc(100vh-170px)] min-h-[580px]">
+        
+        <!-- Terminal Header Toolbar -->
+        <div class="bg-slate-850 border-b border-slate-800 px-5 py-3 flex items-center justify-between flex-wrap gap-3">
+          <div class="flex items-center gap-3">
+            <!-- Mac Window Buttons -->
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
+              <span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
+              <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+            </div>
+            <div class="h-4 w-px bg-slate-700"></div>
+            <div class="flex items-center gap-2">
+              <i data-lucide="terminal" class="w-4 h-4 text-purple-400"></i>
+              <span class="font-mono text-xs font-bold text-slate-100" id="tab-terminal-title">mac403@macbook (~/bin/zsh)</span>
+              <span id="tab-terminal-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                PTY Ativo
+              </span>
+            </div>
+          </div>
+
+          <!-- Quick Actions & Font Controls -->
+          <div class="flex items-center gap-2 flex-wrap">
+            <!-- Quick command chips -->
+            <div class="hidden md:flex items-center gap-1 bg-slate-950/80 p-1 rounded-lg border border-slate-800 text-[11px] font-mono">
+              <span class="text-slate-500 px-1.5">Atalhos:</span>
+              <button onclick="sendQuickCommand('ls -la\n')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">ls -la</button>
+              <button onclick="sendQuickCommand('whoami; sw_vers\n')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">sw_vers</button>
+              <button onclick="sendQuickCommand('uptime\n')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">uptime</button>
+              <button onclick="sendQuickCommand('df -h\n')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">df -h</button>
+              <button onclick="sendQuickCommand('top -l 1 -s 0 | head -n 15\n')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">top</button>
+            </div>
+
+            <!-- Terminal Tools -->
+            <button onclick="adjustTerminalFontSize(1)" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono" title="Aumentar Fonte">A+</button>
+            <button onclick="adjustTerminalFontSize(-1)" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono" title="Diminuir Fonte">A-</button>
+            <button onclick="clearDedicatedTerminal()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1">
+              <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+              <span>Limpar</span>
+            </button>
+            <button onclick="reconnectDedicatedTerminal()" class="px-2.5 py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 text-xs font-medium flex items-center gap-1">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Reiniciar Shell</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Terminal Container -->
+        <div id="dedicated-xterm-container" class="flex-1 bg-[#0c1017] p-2 overflow-hidden select-text"></div>
+
+        <!-- Terminal Status Bar -->
+        <div class="bg-slate-850 border-t border-slate-800 px-4 py-2 flex items-center justify-between text-xs text-slate-400 font-mono">
+          <div class="flex items-center gap-3">
+            <span>💻 MacBook Pro (mac403)</span>
+            <span>•</span>
+            <span id="tab-terminal-shell">Shell: /bin/zsh</span>
+            <span>•</span>
+            <span id="tab-terminal-cwd">Diretório: /Users/mac403</span>
+          </div>
+          <div class="flex items-center gap-2 text-slate-500">
+            <span>Suporta Ctrl+C, Ctrl+D, nano, htop, zsh, sudo</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 4: BANCO DE ROTINAS (CRUD & EXECUÇÃO)                                 -->
+    <!-- ========================================================================= -->
+    <section id="view-routines" class="tab-view hidden space-y-6">
+      <div class="flex items-center justify-between flex-wrap gap-4">
+        <div>
+          <h2 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+            <i data-lucide="database" class="w-6 h-6 text-amber-400"></i>
+            Banco de Rotinas e Comandos Shell
+          </h2>
+          <p class="text-sm text-slate-400">
+            Scripts armazenados em SQLite prontos para execução em administrador (<code class="text-amber-300 font-mono">macXXX</code> / senha: <code class="text-amber-300 font-mono">ctibauru</code>).
+          </p>
+        </div>
+        <button onclick="openNewRoutineModal()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-450 text-slate-950 font-bold text-xs transition-all flex items-center gap-2 shadow-lg shadow-amber-500/20">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Nova Rotina</span>
+        </button>
+      </div>
+
+      <!-- Categories Filter -->
+      <div id="routines-category-filter" class="flex items-center gap-2 flex-wrap">
+        <button onclick="filterRoutines('ALL')" class="routine-filter-btn active px-3.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-white border border-slate-700">Todas</button>
+        <button onclick="filterRoutines('Diagnóstico')" class="routine-filter-btn px-3.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200">Diagnóstico</button>
+        <button onclick="filterRoutines('Manutenção')" class="routine-filter-btn px-3.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200">Manutenção</button>
+        <button onclick="filterRoutines('Mensagens')" class="routine-filter-btn px-3.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200">Mensagens</button>
+        <button onclick="filterRoutines('Segurança')" class="routine-filter-btn px-3.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200">Segurança</button>
+        <button onclick="filterRoutines('Sistema')" class="routine-filter-btn px-3.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200">Sistema</button>
+      </div>
+
+      <!-- Routines Grid -->
+      <div id="routines-list-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <!-- Dynamic routines cards -->
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 5: HISTÓRICO DE EXECUÇÕES                                            -->
+    <!-- ========================================================================= -->
+    <section id="view-history" class="tab-view hidden space-y-6">
+      <div class="flex items-center justify-between flex-wrap gap-4">
+        <div>
+          <h2 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+            <i data-lucide="clock-rewind" class="w-6 h-6 text-purple-400"></i>
+            Histórico e Auditoria de Execuções
+          </h2>
+          <p class="text-sm text-slate-400">
+            Registro detalhado de saídas (stdout, stderr), códigos de retorno e duração das rotinas.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="loadHistory()" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition-all flex items-center gap-1.5">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>Atualizar</span>
+          </button>
+          <button onclick="clearHistory()" class="px-3.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 font-semibold text-xs transition-all flex items-center gap-1.5">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Limpar Logs</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Logs Table / Feed -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+        <div id="history-logs-container" class="divide-y divide-slate-800/70">
+          <!-- Dynamic execution log items -->
+          <div class="text-center py-12 text-slate-500">Carregando histórico de execuções...</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 1: TERMINAL INTERATIVO (XTERM.JS) (LOCAL OU SSH REMOTO)            -->
+  <!-- ========================================================================= -->
+  <div id="terminal-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-950 border border-slate-700 w-full max-w-5xl h-[80vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      
+      <!-- Terminal Header -->
+      <div class="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <!-- Mac Traffic Lights -->
+          <div class="flex items-center gap-1.5">
+            <button onclick="closeTerminal()" class="w-3 h-3 rounded-full bg-rose-500 hover:opacity-80 transition-opacity"></button>
+            <button onclick="toggleTerminalFullscreen()" class="w-3 h-3 rounded-full bg-amber-500 hover:opacity-80 transition-opacity"></button>
+            <button onclick="toggleTerminalFullscreen()" class="w-3 h-3 rounded-full bg-emerald-500 hover:opacity-80 transition-opacity"></button>
+          </div>
+          <div class="h-4 w-px bg-slate-700"></div>
+          <div class="flex items-center gap-2">
+            <i data-lucide="terminal" class="w-4 h-4 text-indigo-400"></i>
+            <span id="terminal-modal-title" class="font-mono text-xs font-bold text-slate-200">Terminal</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 text-xs">
+          <span id="terminal-connection-badge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            Conectado
+          </span>
+          <button onclick="clearTerminalScreen()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all" title="Limpar Tela">
+            Limpar
+          </button>
+          <button onclick="reconnectTerminal()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all" title="Reconectar">
+            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+          </button>
+          <button onclick="closeTerminal()" class="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-all">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Terminal Body / Xterm Container -->
+      <div id="xterm-container" class="flex-1 p-2 bg-[#0c1017] overflow-hidden"></div>
+
+      <!-- Terminal Footer Bar -->
+      <div class="bg-slate-900/90 border-t border-slate-800 px-4 py-2 flex items-center justify-between text-xs text-slate-400 font-mono">
+        <div class="flex items-center gap-3">
+          <span id="terminal-session-type">Modo: SSH Interativo</span>
+          <span>•</span>
+          <span id="terminal-auth-user">Usuário: mac403</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span>Dica: Use atalhos usuais do terminal (Ctrl+C, Ctrl+D, nano, etc.)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 2: DETALHES DO MAC & EXECUTOR DE ROTINAS / SHELL SCRIPT             -->
+  <!-- ========================================================================= -->
+  <div id="mac-detail-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
+      
+      <!-- Modal Header -->
+      <div class="bg-slate-850 border-b border-slate-800 p-5 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-200">
+            <i data-lucide="laptop" class="w-6 h-6 text-indigo-400"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 id="modal-mac-title" class="font-bold text-lg text-white">MAC403</h3>
+              <span id="modal-mac-status-badge" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Online</span>
+              <span id="modal-mac-local-badge" class="hidden px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/30">MÁQUINA ATUAL</span>
+            </div>
+            <div class="text-xs text-slate-400 font-mono" id="modal-mac-subtitle">IP: 10.153.0.143 • MAC: 10:BD:3A:...</div>
+          </div>
+        </div>
+        <button onclick="closeMacModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-all">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+        
+        <!-- Action Launcher Bar -->
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="launchTerminalFromModal()" class="p-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 text-indigo-300 font-semibold text-xs flex items-center justify-center gap-2 transition-all">
+            <i data-lucide="terminal" class="w-4 h-4 text-indigo-400"></i>
+            <span>Abrir Terminal SSH Interativo</span>
+          </button>
+          <button onclick="document.getElementById('routine-script-area').scrollIntoView({behavior: 'smooth'})" class="p-3 rounded-xl bg-slate-800 hover:bg-slate-750 border border-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition-all">
+            <i data-lucide="code" class="w-4 h-4 text-amber-400"></i>
+            <span>Executar Script Shell</span>
+          </button>
+        </div>
+
+        <!-- Routine Selector Dropdown -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+            1. Escolha uma Rotina do Banco ou Escreva um Script
+          </label>
+          <select id="modal-routine-select" onchange="onRoutineSelectChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 transition-all">
+            <option value="">-- Selecione uma Rotina Pronta --</option>
+          </select>
+        </div>
+
+        <!-- Script Editor -->
+        <div id="routine-script-area">
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Script Shell (Bash/Zsh)
+            </label>
+            <span class="text-xs text-slate-400">Executa no usuário <code class="text-amber-300 font-mono" id="modal-exec-user">mac403</code></span>
+          </div>
+          <textarea id="modal-script-input" rows="6" placeholder="# Digite o comando ou script shell aqui...&#10;echo 'Testando MacBook'&#10;uptime" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs font-mono text-emerald-300 focus:outline-none focus:border-indigo-500 transition-all resize-y"></textarea>
+        </div>
+
+        <!-- Execution Options -->
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="modal-sudo-check" class="rounded bg-slate-800 border-slate-700 text-indigo-600 focus:ring-0">
+            <span class="text-slate-300">Executar com privilégios de Administrador (Sudo - senha: <strong class="text-amber-400">ctibauru</strong>)</span>
+          </label>
+          <button onclick="saveCurrentScriptToRoutines()" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">
+            + Salvar no Banco
+          </button>
+        </div>
+
+        <!-- Execution Output Terminal Drawer -->
+        <div id="modal-exec-output-container" class="hidden space-y-2">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-400">
+            <span class="flex items-center gap-1.5">
+              <span id="modal-exec-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+              Console de Saída
+            </span>
+            <span id="modal-exec-time" class="font-mono text-slate-400">-- ms</span>
+          </div>
+          <pre id="modal-exec-output" class="p-3 bg-black rounded-xl border border-slate-800 text-xs font-mono text-slate-300 max-h-48 overflow-y-auto whitespace-pre-wrap select-text"></pre>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="bg-slate-850 border-t border-slate-800 px-6 py-4 flex items-center justify-between">
+        <button onclick="closeMacModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-all">
+          Fechar
+        </button>
+        <button onclick="runScriptOnSelectedMac()" id="btn-run-mac-script" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-indigo-600/20 transition-all">
+          <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+          <span>Executar Script Agora</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 3: EXECUTAR EM LOTE (MULTI-MAC / SALA INTEIRA)                     -->
+  <!-- ========================================================================= -->
+  <div id="batch-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
+      
+      <div class="bg-slate-850 border-b border-slate-800 p-5 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+            <i data-lucide="layers" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-lg text-white">Executar Rotina em Massa</h3>
+            <p class="text-xs text-slate-400">Dispare comandos em paralelo em todos os MacBooks selecionados</p>
+          </div>
+        </div>
+        <button onclick="closeBatchModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-all">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+        
+        <!-- Target Selection -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+            Alvo de Execução
+          </label>
+          <div class="grid grid-cols-3 gap-3">
+            <button onclick="setBatchTarget('room4')" id="batch-target-room4" class="batch-target-btn active p-3 rounded-xl border border-indigo-500/50 bg-indigo-600/10 text-left transition-all">
+              <div class="font-bold text-sm text-indigo-300">Sala 4 Inteira</div>
+              <div class="text-xs text-slate-400">17 Macs (402 a 418)</div>
+            </button>
+            <button onclick="setBatchTarget('room3')" id="batch-target-room3" class="batch-target-btn p-3 rounded-xl border border-slate-800 bg-slate-950 text-left transition-all hover:border-slate-700">
+              <div class="font-bold text-sm text-slate-200">Sala 3 Inteira</div>
+              <div class="text-xs text-slate-400">17 Macs (302 a 318)</div>
+            </button>
+            <button onclick="setBatchTarget('all')" id="batch-target-all" class="batch-target-btn p-3 rounded-xl border border-slate-800 bg-slate-950 text-left transition-all hover:border-slate-700">
+              <div class="font-bold text-sm text-slate-200">Ambas as Salas</div>
+              <div class="text-xs text-slate-400">Total de 34 MacBooks</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Routine Selection -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+            Rotina a Executar
+          </label>
+          <select id="batch-routine-select" onchange="onBatchRoutineSelectChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="">-- Selecione uma Rotina --</option>
+          </select>
+        </div>
+
+        <!-- Script Preview / Override -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+            Script Shell
+          </label>
+          <textarea id="batch-script-input" rows="4" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs font-mono text-emerald-300 focus:outline-none focus:border-indigo-500"></textarea>
+        </div>
+
+        <!-- Batch Realtime Results Grid -->
+        <div id="batch-results-container" class="hidden space-y-3 pt-3 border-t border-slate-800">
+          <div class="flex items-center justify-between text-xs font-semibold">
+            <span class="text-slate-300">Progresso da Execução em Massa</span>
+            <span id="batch-progress-count" class="font-mono text-indigo-400">0 / 0</span>
+          </div>
+          <div id="batch-results-list" class="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-48 overflow-y-auto p-2 bg-slate-950 rounded-xl border border-slate-800">
+            <!-- Dynamic Mac chips showing execution status -->
+          </div>
+        </div>
+
+      </div>
+
+      <div class="bg-slate-850 border-t border-slate-800 px-6 py-4 flex items-center justify-between">
+        <button onclick="closeBatchModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-all">
+          Cancelar
+        </button>
+        <button onclick="startBatchExecution()" id="btn-start-batch" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-indigo-600/20 transition-all">
+          <i data-lucide="zap" class="w-4 h-4 fill-current"></i>
+          <span>Iniciar Execução em Massa</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 4: NOVA ROTINA / EDITAR ROTINA                                     -->
+  <!-- ========================================================================= -->
+  <div id="routine-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
+      <div class="bg-slate-850 border-b border-slate-800 p-5 flex items-center justify-between">
+        <h3 id="routine-modal-title" class="font-bold text-lg text-white">Adicionar Nova Rotina</h3>
+        <button onclick="closeRoutineModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-all">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-4">
+        <input type="hidden" id="edit-routine-id" value="">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Nome da Rotina</label>
+          <input type="text" id="routine-name-input" placeholder="Ex: Limpeza Profunda de Cache" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Categoria</label>
+            <select id="routine-category-input" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+              <option value="Diagnóstico">Diagnóstico</option>
+              <option value="Manutenção">Manutenção</option>
+              <option value="Mensagens">Mensagens</option>
+              <option value="Segurança">Segurança</option>
+              <option value="Sistema">Sistema</option>
+              <option value="Rede">Rede</option>
+              <option value="Geral">Geral</option>
+            </select>
+          </div>
+          <div class="flex items-center pt-6">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="routine-sudo-input" class="rounded bg-slate-800 border-slate-700 text-indigo-600">
+              <span class="text-xs text-slate-300 font-medium">Requer Sudo (Admin)</span>
+            </label>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Descrição</label>
+          <input type="text" id="routine-desc-input" placeholder="Breve explicação do que este comando realiza" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Script Shell</label>
+          <textarea id="routine-script-code" rows="6" placeholder="#!/bin/zsh&#10;echo 'Executando comando no macOS...'&#10;" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs font-mono text-emerald-300 focus:outline-none focus:border-indigo-500"></textarea>
+        </div>
+      </div>
+      <div class="bg-slate-850 border-t border-slate-800 px-6 py-4 flex items-center justify-between">
+        <button onclick="closeRoutineModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Cancelar</button>
+        <button onclick="saveRoutineForm()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-lg shadow-amber-500/20">Salvar no Banco</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATIONS CONTAINER -->
+  <div id="toast-container" class="fixed bottom-6 right-6 z-50 space-y-2"></div>
+
+  <!-- Application Logic -->
+  <script src="app.js"></script>
+</body>
+</html>

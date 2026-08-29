@@ -5,7 +5,7 @@ import os from 'os';
 import fs from 'fs';
 import path from 'path';
 import EventEmitter from 'events';
-import { updateDevicesFromScan } from './db.js';
+import { updateDevicesFromScan, updateSingleDeviceFromScan } from './db.js';
 
 const execAsync = promisify(exec);
 
@@ -50,54 +50,52 @@ export class NetworkScanner extends EventEmitter {
   }
 
   /**
-   * Lê a tabela ARP do sistema (arp -an) para enriquecer a lista de IPs e MACs
+   * Lê a tabela ARP do sistema
    */
   async getSystemArpTable() {
     const map = new Map();
     try {
       const { stdout } = await execAsync('arp -an');
-      const lines = stdout.split('\n');
-      for (const line of lines) {
-        const match = line.match(/\(([\d.]+)\)\s+at\s+([0-9a-fA-F:]+)/);
+      for (const line of stdout.split('\n')) {
+        const match = line.match(/\(([.\d]+)\)\s+at\s+([0-9a-fA-F:]+)/);
         if (match) {
           const ip = match[1];
           let mac = match[2].toUpperCase();
-          // Pad single digits if necessary (e.g. 10:bd:3a:5e:2:b6 -> 10:BD:3A:5E:02:B6)
           mac = mac.split(':').map(p => p.padStart(2, '0')).join(':');
-          if (mac !== '(INCOMPLETE)' && !mac.includes('FF:FF:FF:FF:FF:FF')) {
+          if (!mac.includes('FF:FF') && mac !== '(INCOMPLETE)') {
             map.set(ip, mac);
           }
         }
       }
     } catch (e) {
-      console.warn('[-] Aviso ao ler tabela ARP do sistema:', e.message);
+      console.warn('[-] Aviso ao ler tabela ARP:', e.message);
     }
     return map;
   }
 
   /**
-   * Fase 1: Varredura rápida ARP e filtragem inteligente de candidatos a Mac
+   * Fase 1: Varredura ARP rápida para descobrir hosts
    */
   async fastArpScan(subnet) {
-    this.currentStatus = `Varredura rápida ARP em ${subnet}...`;
-    this.progress = 15;
+    this.currentStatus = `Varredura ARP em ${subnet}...`;
+    this.progress = 10;
     this.emit('progress', { status: this.currentStatus, progress: this.progress });
 
     const localNet = this.getActiveSubnet();
     const systemArp = await this.getSystemArpTable();
 
-    const command = `nmap -sn -n -T4 ${subnet} -oX -`;
+    const command = `nmap -sn -n -T4 --host-timeout 3s ${subnet} -oX -`;
     let hosts = [];
     try {
-      const { stdout } = await execAsync(command);
+      const { stdout } = await execAsync(command, { timeout: 60000 });
       const json = await parseStringPromise(stdout);
       hosts = json.nmaprun?.host || [];
     } catch (err) {
-      console.warn('[-] Falha no scan ARP do nmap, usando tabela ARP local:', err.message);
+      console.warn('[-] Falha no ARP scan:', err.message);
     }
 
     // Fabricantes que sabemos não serem MacBooks nos laboratórios
-    const ignoredVendors = ['dell', 'tp-link', 'd-link', 'giga-byte', 'itautec', 'biostar', 'intel', 'cisco'];
+    const ignoredVendors = ['dell', 'tp-link', 'd-link', 'giga-byte', 'itautec', 'biostar', 'cisco', 'hewlett', 'lenovo', 'samsung', 'acer', 'asus', 'huawei'];
 
     const candidateMap = new Map();
 
@@ -113,140 +111,145 @@ export class NetworkScanner extends EventEmitter {
 
       const isIgnored = ignoredVendors.some(v => vendor && vendor.toLowerCase().includes(v));
       const ipLast = parseInt(ipv4.split('.')[3], 10);
-      const isLabIpRange = (ipLast >= 120 && ipLast <= 170) || (ipLast >= 30 && ipLast <= 50) || (ipv4 === localNet?.localIp);
 
+      // Faixas do laboratório
+      const isLabIpRange = (
+        (ipLast >= 120 && ipLast <= 170) ||
+        (ipLast >= 30 && ipLast <= 60) ||
+        (ipv4 === localNet?.localIp)
+      );
+
+      // OUIs da Apple (prefixos de MAC conhecidos)
       const isAppleVendor = (vendor && vendor.toLowerCase().includes('apple')) ||
         (mac && /^(10:BD:3A|10:B5:88|70:AE:D5|00:03:93|00:05:02|00:0A:27|00:0A:95|00:0D:93|00:10:FA|00:11:24|14:10:9F|14:7D:DA|18:65:90|20:AB:37|28:CF:E9|28:E0:2C|34:08:BC|3C:07:54|40:6C:8F|48:60:BC|54:26:96|60:03:08|68:5B:35|70:11:24|78:4F:43|80:49:71|88:66:A5|90:27:E4|98:01:A7|A4:5E:60|AC:87:A3|B8:09:8A|BC:52:B7|C4:2C:03|CC:08:E0|D8:96:95|E0:AC:CB|E8:80:2E|F0:18:98|F8:1E:DF|FC:18:3C)/i.test(mac));
 
-      // Endereço Wi-Fi Privado do macOS (bit local no 2º dígito hexadecimal: 2, 6, A, E)
       const isPrivateMac = mac && /^[0-9A-Fa-f][26AEae]:/.test(mac);
 
       if (isAppleVendor || isPrivateMac || (isLabIpRange && !isIgnored) || ipv4 === localNet?.localIp) {
         candidateMap.set(ipv4, {
           ip: ipv4,
           mac: mac || null,
-          vendor: isAppleVendor ? 'Apple' : (vendor || 'Apple (Compatível)'),
+          vendor: isAppleVendor ? 'Apple' : (vendor || 'Desconhecido'),
           isLocal: ipv4 === localNet?.localIp
         });
       }
     }
 
-    // Garante que o host local esteja presente
+    // Garante o host local
     if (localNet?.localIp && !candidateMap.has(localNet.localIp)) {
       candidateMap.set(localNet.localIp, {
         ip: localNet.localIp,
-        mac: localNet.localMac ? localNet.localMac.toUpperCase() : null,
+        mac: localNet.localMac?.toUpperCase() || null,
         vendor: 'Apple',
         isLocal: true
       });
     }
 
-    const candidateList = Array.from(candidateMap.values());
-    return { appleDevices: candidateList, totalScanned: hosts.length };
+    return { appleDevices: Array.from(candidateMap.values()), totalScanned: hosts.length };
   }
 
   /**
-   * Fase 2: Varredura profunda com scripts nmap (nbstat, dns-service-discovery)
+   * Scan profundo de um único host — emite host_found quando termina
    */
-  async deepMacScan(appleDevices, localNet) {
-    this.currentStatus = `Varrendo NetBIOS, mDNS e serviços em ${appleDevices.length} hosts candidatos...`;
-    this.progress = 50;
-    this.emit('progress', { status: this.currentStatus, progress: this.progress });
+  async deepScanHost(candidate, localNet) {
+    const { ip, mac: candidateMac, vendor: candidateVendor, isLocal } = candidate;
 
-    const macMap = new Map(appleDevices.map(d => [d.ip, d]));
+    const ports = 'U:137,5353,T:22,5900,3283,5000,7000,548,631';
+    const scripts = 'nbstat,dns-service-discovery,ssh-hostkey';
+    const command = `nmap -sU -sT -p ${ports} --script "${scripts}" --script-timeout 5s -T4 --host-timeout 12s ${ip} -oX -`;
 
-    // Inclui a máquina local com dados do sistema
-    if (localNet) {
-      if (!macMap.has(localNet.localIp)) {
-        appleDevices.push({
-          ip: localNet.localIp,
-          mac: localNet.localMac ? localNet.localMac.toUpperCase() : null,
-          vendor: 'Apple',
-          isLocal: true,
-        });
-        macMap.set(localNet.localIp, appleDevices[appleDevices.length - 1]);
-      } else {
-        const item = macMap.get(localNet.localIp);
-        if (!item.mac && localNet.localMac) item.mac = localNet.localMac.toUpperCase();
-        item.isLocal = true;
-      }
-    }
-
-    const ipsToScan = appleDevices.map(d => d.ip).filter(Boolean);
-    if (ipsToScan.length === 0) return [];
-
-    const ports = 'U:137,5353,T:22,5900,3283,5000,7000';
-    const scripts = 'nbstat,dns-service-discovery';
-    const command = `nmap -sU -sT -p ${ports} --script "${scripts}" ${ipsToScan.join(' ')} --host-timeout 8s -oX -`;
-
-    let hosts = [];
+    let hostData = null;
     try {
-      const { stdout } = await execAsync(command);
+      const { stdout } = await execAsync(command, { timeout: 25000 });
       const json = await parseStringPromise(stdout);
-      hosts = json.nmaprun?.host || [];
+      const hosts = json.nmaprun?.host || [];
+      if (hosts.length > 0) hostData = hosts[0];
     } catch (e) {
-      console.error('[-] Erro no nmap deep scan:', e.message);
+      // timeout ou falha — retorna dados básicos
     }
 
-    const hostResultsMap = new Map();
+    const result = this._parseHostData(hostData, { ip, mac: candidateMac, vendor: candidateVendor, isLocal }, localNet);
 
-    for (const host of hosts) {
-      const addrs = host.address || [];
-      const ip = addrs.find(a => a.$?.addrtype === 'ipv4')?.$?.addr;
-      const macObj = addrs.find(a => a.$?.addrtype === 'mac');
-      const existing = macMap.get(ip);
+    // Salva no banco imediatamente
+    try {
+      updateSingleDeviceFromScan(result);
+    } catch (e) {
+      console.warn(`[-] Erro ao salvar ${ip} no DB:`, e.message);
+    }
 
-      let mac = (macObj?.$?.addr || existing?.mac || null)?.toUpperCase();
-      if (mac) mac = mac.split(':').map(p => p.padStart(2, '0')).join(':');
-      const vendor = macObj?.$?.vendor || existing?.vendor || 'Apple';
+    // Emite para o frontend em tempo real
+    this.emit('host_found', result);
 
-      // 1. Parse NetBIOS (nbstat de hostscript)
-      const hs = host.hostscript?.[0]?.script || [];
-      const nbstatScript = hs.find(s => s.$?.id === 'nbstat');
-      const nbstatOutput = nbstatScript?.$?.output || '';
-      const nbMatch = nbstatOutput.match(/NetBIOS name:\s*([A-Za-z0-9_-]+)/i);
-      const netbiosName = nbMatch ? nbMatch[1] : null;
+    return result;
+  }
 
-      let mdnsName = null;
-      let mdnsHost = null;
-      let ipv6 = null;
-      const txt = {};
-      const openPorts = [];
+  /**
+   * Parseia dados do nmap XML para um objeto de dispositivo
+   */
+  _parseHostData(host, fallback, localNet) {
+    const { ip, mac: fallbackMac, vendor: fallbackVendor, isLocal } = fallback;
 
-      // 2. Parse portas e scripts dns-service-discovery
-      const portsList = host.ports?.[0]?.port || [];
-      for (const p of portsList) {
-        const portId = parseInt(p.$?.portid, 10);
-        const proto = p.$?.protocol;
-        const state = p.state?.[0]?.$?.state;
-        const service = p.service?.[0]?.$?.name || null;
+    if (!host) {
+      return {
+        ip, mac: fallbackMac, vendor: fallbackVendor || 'Apple',
+        name: null, hostname: null, netbiosName: null, model: null,
+        osxvers: null, uuid: null, ipv6: null, txt: {}, openPorts: [],
+        sshHostKey: null, isLocal: !!isLocal
+      };
+    }
 
-        if (state === 'open') {
-          openPorts.push({ port: portId, protocol: proto, service });
-        }
+    const addrs = host.address || [];
+    const macObj = addrs.find(a => a.$?.addrtype === 'mac');
+    let mac = (macObj?.$?.addr || fallbackMac || null)?.toUpperCase();
+    if (mac) mac = mac.split(':').map(p => p.padStart(2, '0')).join(':');
+    const vendor = macObj?.$?.vendor || fallbackVendor || 'Apple';
 
-        const scriptsList = p.script || [];
-        for (const s of scriptsList) {
-          if (s.$?.id === 'dns-service-discovery') {
-            const tables = s.table || [];
-            for (const t of tables) {
-              const elems = t.elem || [];
-              for (const el of elems) {
-                if (el.$?.key === 'name' && !mdnsName) mdnsName = el._;
-                if (el.$?.key === 'hostname' && !mdnsHost) mdnsHost = el._;
-                if (el.$?.key === 'ipv6' && !ipv6) ipv6 = el._;
-              }
+    // NetBIOS
+    const hs = host.hostscript?.[0]?.script || [];
+    const nbstatScript = hs.find(s => s.$?.id === 'nbstat');
+    const nbstatOutput = nbstatScript?.$?.output || '';
+    const nbMatch = nbstatOutput.match(/NetBIOS name:\s*([A-Za-z0-9_-]+)/i);
+    const netbiosName = nbMatch ? nbMatch[1] : null;
 
-              const subTables = t.table || [];
-              for (const st of subTables) {
-                if (st.$?.key === 'TXT') {
-                  const txtElems = st.elem || [];
-                  for (const item of txtElems) {
-                    const str = typeof item === 'string' ? item : item?._ || '';
-                    if (str.includes('=')) {
-                      const [k, ...v] = str.split('=');
-                      txt[k] = v.join('=');
-                    }
+    // SSH host key
+    const sshKeyScript = hs.find(s => s.$?.id === 'ssh-hostkey');
+    const sshHostKey = sshKeyScript?.$?.output?.trim() || null;
+
+    let mdnsName = null, mdnsHost = null, ipv6 = null;
+    const txt = {};
+    const openPorts = [];
+
+    const portsList = host.ports?.[0]?.port || [];
+    for (const p of portsList) {
+      const portId = parseInt(p.$?.portid, 10);
+      const proto = p.$?.protocol;
+      const state = p.state?.[0]?.$?.state;
+      const service = p.service?.[0]?.$?.name || null;
+
+      if (state === 'open') {
+        openPorts.push({ port: portId, protocol: proto, service });
+      }
+
+      const scriptsList = p.script || [];
+      for (const s of scriptsList) {
+        if (s.$?.id === 'dns-service-discovery') {
+          const tables = s.table || [];
+          for (const t of tables) {
+            const elems = t.elem || [];
+            for (const el of elems) {
+              if (el.$?.key === 'name' && !mdnsName) mdnsName = el._;
+              if (el.$?.key === 'hostname' && !mdnsHost) mdnsHost = el._;
+              if (el.$?.key === 'ipv6' && !ipv6) ipv6 = el._;
+            }
+            const subTables = t.table || [];
+            for (const st of subTables) {
+              if (st.$?.key === 'TXT') {
+                const txtElems = st.elem || [];
+                for (const item of txtElems) {
+                  const str = typeof item === 'string' ? item : item?._ || '';
+                  if (str.includes('=')) {
+                    const [k, ...v] = str.split('=');
+                    txt[k] = v.join('=');
                   }
                 }
               }
@@ -254,75 +257,32 @@ export class NetworkScanner extends EventEmitter {
           }
         }
       }
-
-      hostResultsMap.set(ip, {
-        ip,
-        mac,
-        vendor,
-        name: mdnsName || null,
-        hostname: mdnsHost || netbiosName || null,
-        netbiosName,
-        model: txt.model || null,
-        osxvers: txt.osxvers || null,
-        uuid: txt.uuid || null,
-        ipv6: ipv6 || null,
-        txt,
-        openPorts,
-        isLocal: !!existing?.isLocal,
-      });
     }
 
-    // Consolida todos os candidatos com dados do scan ou existentes
-    const results = [];
-    for (const dev of appleDevices) {
-      const scanned = hostResultsMap.get(dev.ip);
-      if (scanned) {
-        results.push(scanned);
-      } else {
-        results.push({
-          ip: dev.ip,
-          mac: dev.mac,
-          vendor: dev.vendor || 'Apple',
-          name: null,
-          hostname: null,
-          netbiosName: null,
-          model: null,
-          osxvers: null,
-          uuid: null,
-          ipv6: null,
-          txt: {},
-          openPorts: [],
-          isLocal: !!dev.isLocal
-        });
-      }
-    }
+    // hostname local fallback
+    let finalHostname = mdnsHost || netbiosName || null;
+    if (isLocal && !finalHostname) finalHostname = os.hostname();
 
-    // Configura metadados da máquina local caso seja este Mac
-    if (localNet?.localIp) {
-      const localItem = results.find(r => r.ip === localNet.localIp || r.isLocal);
-      if (localItem) {
-        localItem.isLocal = true;
-        if (!localItem.hostname) localItem.hostname = os.hostname();
-        if (!localItem.name) localItem.name = `MacBook Air de ${os.hostname().split('.')[0]}`;
-        if (!localItem.mac && localNet.localMac) localItem.mac = localNet.localMac.toUpperCase();
-      }
-    }
-
-    // Ordenar numericamente por IP
-    results.sort((a, b) => {
-      const aParts = a.ip.split('.').map(Number);
-      const bParts = b.ip.split('.').map(Number);
-      for (let i = 0; i < 4; i++) {
-        if (aParts[i] !== bParts[i]) return aParts[i] - bParts[i];
-      }
-      return 0;
-    });
-
-    return results;
+    return {
+      ip,
+      mac,
+      vendor,
+      name: mdnsName || (isLocal ? `MacBook Air de ${os.hostname().split('.')[0]}` : null),
+      hostname: finalHostname,
+      netbiosName,
+      model: txt.model || null,
+      osxvers: txt.osxvers || null,
+      uuid: txt.uuid || null,
+      ipv6: ipv6 || null,
+      txt,
+      openPorts,
+      sshHostKey,
+      isLocal: !!isLocal
+    };
   }
 
   /**
-   * Executa a varredura completa da rede e atualiza base de dados
+   * Executa a varredura completa — paralela por host
    */
   async runScan(customSubnet = null) {
     if (this.isScanning) {
@@ -331,7 +291,7 @@ export class NetworkScanner extends EventEmitter {
 
     this.isScanning = true;
     this.progress = 5;
-    this.currentStatus = 'Iniciando varredura rápida...';
+    this.currentStatus = 'Iniciando varredura...';
     this.emit('start', { subnet: customSubnet });
 
     try {
@@ -339,29 +299,58 @@ export class NetworkScanner extends EventEmitter {
       const targetSubnet = customSubnet || localNet?.subnet || '10.153.0.0/24';
 
       const { appleDevices, totalScanned } = await this.fastArpScan(targetSubnet);
+
       this.emit('arp_done', { count: appleDevices.length, total: totalScanned });
+      this.currentStatus = `Scan profundo em ${appleDevices.length} hosts candidatos (paralelo)...`;
+      this.progress = 30;
+      this.emit('progress', { status: this.currentStatus, progress: this.progress });
 
-      const results = await this.deepMacScan(appleDevices, localNet);
+      let completed = 0;
+      const total = appleDevices.length;
 
-      // Salva em JSON e atualiza DB
+      // Scan paralelo — cada host emite host_found ao terminar
+      const results = await Promise.allSettled(
+        appleDevices.map(candidate =>
+          this.deepScanHost(candidate, localNet).then(result => {
+            completed++;
+            const pct = Math.round(30 + (completed / total) * 65);
+            this.progress = pct;
+            this.currentStatus = `Mapeando ${completed}/${total}: ${result.hostname || result.ip}`;
+            this.emit('progress', { status: this.currentStatus, progress: pct });
+            return result;
+          })
+        )
+      );
+
+      const finalResults = results
+        .filter(r => r.status === 'fulfilled')
+        .map(r => r.value)
+        .sort((a, b) => {
+          const ap = a.ip.split('.').map(Number);
+          const bp = b.ip.split('.').map(Number);
+          for (let i = 0; i < 4; i++) if (ap[i] !== bp[i]) return ap[i] - bp[i];
+          return 0;
+        });
+
+      // Salva JSON final
       const outputFile = path.resolve('mac-devices.json');
-      fs.writeFileSync(outputFile, JSON.stringify(results, null, 2));
-      updateDevicesFromScan(results);
+      fs.writeFileSync(outputFile, JSON.stringify(finalResults, null, 2));
+      updateDevicesFromScan(finalResults);
 
-      this.lastScanResults = results;
+      this.lastScanResults = finalResults;
       this.lastScanTime = new Date();
       this.progress = 100;
-      this.currentStatus = `Varredura concluída: ${results.length} dispositivos mapeados.`;
-      this.emit('done', { results, totalScanned });
+      this.currentStatus = `Varredura concluída: ${finalResults.length} dispositivos mapeados.`;
+      this.emit('done', { results: finalResults, totalScanned });
 
       return {
         subnet: targetSubnet,
         totalHostsScanned: totalScanned,
-        appleCount: results.length,
-        devices: results
+        appleCount: finalResults.length,
+        devices: finalResults
       };
     } catch (err) {
-      this.currentStatus = `Erro na varredura: ${err.message}`;
+      this.currentStatus = `Erro: ${err.message}`;
       this.emit('error', err);
       throw err;
     } finally {
@@ -382,4 +371,3 @@ export class NetworkScanner extends EventEmitter {
 
 export const scanner = new NetworkScanner();
 export default scanner;
-

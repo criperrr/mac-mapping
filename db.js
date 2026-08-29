@@ -45,10 +45,16 @@ export function initDatabase() {
       ssh_pass TEXT DEFAULT 'ctibauru',
       is_local INTEGER DEFAULT 0,
       open_ports TEXT DEFAULT '[]',
+      ssh_host_key TEXT,
       last_seen DATETIME,
       notes TEXT
     );
   `);
+
+  // Adiciona coluna ssh_host_key se não existir (migração)
+  try {
+    db.exec(`ALTER TABLE devices ADD COLUMN ssh_host_key TEXT`);
+  } catch (e) { /* já existe */ }
 
   // Tabela de Logs de Execução
   db.exec(`
@@ -71,13 +77,21 @@ export function initDatabase() {
     );
   `);
 
-  // Inserir rotinas padrão se a tabela estiver vazia
+  // Tabela de Histórico de Varreduras
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS scan_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      finished_at DATETIME,
+      subnet TEXT,
+      total_scanned INTEGER DEFAULT 0,
+      total_found INTEGER DEFAULT 0,
+      status TEXT DEFAULT 'running'
+    );
+  `);
+
   seedDefaultRoutines();
-
-  // Inserir layout padrão das salas se a tabela estiver vazia ou atualizar para 402..418 e 302..318
   seedDefaultDevices();
-
-  // Sincronizar com mac-devices.json inicial se existir
   syncInitialJson();
 }
 
@@ -128,7 +142,7 @@ echo "[+] Notificação enviada para a tela do usuário."`
         description: 'Bloqueia a sessão imediatamente (Lock Screen).',
         category: 'Segurança',
         is_sudo: 0,
-        script: `/System/Library/CoreServices/Menu\\ Extras/User.menu/Contents/Resources/CGSession -suspend 2>/dev/null || pmset displaysleepnow
+        script: `/System/Library/CoreServices/Menu\ Extras/User.menu/Contents/Resources/CGSession -suspend 2>/dev/null || pmset displaysleepnow
 echo "[+] Tela do MacBook bloqueada."`
       },
       {
@@ -181,7 +195,6 @@ echo "[+] Dock e Finder reiniciados."`
 }
 
 function seedDefaultDevices() {
-  // Remove dispositivos antigos fora da faixa 402..418 e 302..318
   db.exec(`
     DELETE FROM devices 
     WHERE (number < 402 AND number >= 400) OR number > 418
@@ -260,6 +273,62 @@ export function syncInitialJson() {
   }
 }
 
+/**
+ * Extrai o número do Mac a partir dos dados de scan
+ */
+function extractMacNumber(item) {
+  // 1. NetBIOS
+  if (item.netbiosName) {
+    const m = item.netbiosName.match(/MAC\s*0*([34]\d{2})/i);
+    if (m) return parseInt(m[1], 10);
+  }
+
+  // 2. Nome mDNS
+  if (item.name) {
+    const m = item.name.match(/MAC\s*0*([34]\d{2})/i) ||
+              item.name.match(/MACBOOK.*?([34]\d{2})/i) ||
+              item.name.match(/de\s*MAC\s*0*([34]\d{2})/i);
+    if (m) return parseInt(m[1], 10);
+  }
+
+  // 3. Hostname
+  if (item.hostname) {
+    const m = item.hostname.match(/MAC\s*0*([34]\d{2})/i) ||
+              item.hostname.match(/MACBOOK.*?([34]\d{2})/i);
+    if (m) return parseInt(m[1], 10);
+  }
+
+  // 4. Máquina local
+  if (item.isLocal || item.ip === '10.153.0.143' || item.ip === '127.0.0.1') {
+    return 403;
+  }
+
+  // 5. Heurística por IP — faixa do laboratório
+  if (item.ip) {
+    const parts = item.ip.split('.');
+    const last = parseInt(parts[3], 10);
+    const third = parseInt(parts[2], 10);
+
+    // Sub-rede primária: 10.153.x.y
+    if (third >= 0) {
+      // Sala 4: .142 -> 402, .143 -> 403, ..., .158 -> 418
+      if (last >= 142 && last <= 158) return 400 + (last - 140);
+      // Sala 3: .122 -> 302, .123 -> 303, ..., .138 -> 318
+      if (last >= 122 && last <= 138) return 300 + (last - 120);
+      // Mapeamentos manuais conhecidos
+      if (last === 39) return 303;
+      if (last === 169) return 310;
+      if (last === 41) return 305;
+      if (last === 43) return 307;
+      if (last === 45) return 309;
+      if (last === 47) return 311;
+      if (last === 49) return 313;
+    }
+  }
+
+  return null;
+}
+
 export function updateDevicesFromScan(scanResults) {
   const updateDevice = db.prepare(`
     UPDATE devices SET
@@ -273,6 +342,7 @@ export function updateDevicesFromScan(scanResults) {
       ssh_open = @ssh_open,
       is_local = @is_local,
       open_ports = @open_ports,
+      ssh_host_key = @ssh_host_key,
       last_seen = CURRENT_TIMESTAMP
     WHERE id = @id
   `);
@@ -280,46 +350,7 @@ export function updateDevicesFromScan(scanResults) {
   const seenIds = new Set();
 
   for (const item of scanResults) {
-    let macNumber = null;
-
-    // 1. Extração por NetBIOS (ex: MAC402, MAC307, MAC405)
-    if (item.netbiosName) {
-      const m = item.netbiosName.match(/MAC\s*0*([34]\d{2})/i);
-      if (m) macNumber = parseInt(m[1], 10);
-    }
-
-    // 2. Extração por Nome de Serviço mDNS (ex: MacBook Air de MAC402, MAC315)
-    if (!macNumber && item.name) {
-      const m = item.name.match(/MAC\s*0*([34]\d{2})/i) || item.name.match(/MACBOOK.*?([34]\d{2})/i) || item.name.match(/de\s*MAC\s*0*([34]\d{2})/i);
-      if (m) macNumber = parseInt(m[1], 10);
-    }
-
-    // 3. Extração por Hostname (ex: MacBook-Air-de-MAC413, MAC318)
-    if (!macNumber && item.hostname) {
-      const m = item.hostname.match(/MAC\s*0*([34]\d{2})/i) || item.hostname.match(/MACBOOK.*?([34]\d{2})/i);
-      if (m) macNumber = parseInt(m[1], 10);
-    }
-
-    // 4. Se for a máquina local (ou 10.153.0.143)
-    if (item.isLocal || item.ip === '10.153.0.143' || item.ip === '127.0.0.1') {
-      macNumber = 403;
-    }
-
-    // 5. Heurística sequencial por IP dos laboratórios caso o mDNS esteja oculto
-    if (!macNumber && item.ip) {
-      const last = parseInt(item.ip.split('.')[3], 10);
-      if (last >= 142 && last <= 158) {
-        macNumber = 400 + (last - 140); // 142 -> 402, 143 -> 403, 148 -> 408, 158 -> 418
-      } else if (last >= 122 && last <= 138) {
-        macNumber = 300 + (last - 120); // 122 -> 302, 124 -> 304, etc.
-      } else if (last === 39) {
-        macNumber = 303;
-      } else if (last === 169) {
-        macNumber = 310;
-      }
-    }
-
-    // Valida se o Mac pertence às salas ativas (402..418 ou 302..318)
+    const macNumber = extractMacNumber(item);
     const isValidMac = macNumber && ((macNumber >= 402 && macNumber <= 418) || (macNumber >= 302 && macNumber <= 318));
 
     if (isValidMac) {
@@ -329,25 +360,24 @@ export function updateDevicesFromScan(scanResults) {
       const hasSsh = item.openPorts?.some(p => p.port === 22 || (typeof p === 'number' && p === 22)) ? 1 : 0;
       const isLocal = (item.isLocal || deviceId === 'mac403' || item.ip === '10.153.0.143') ? 1 : 0;
 
-      const payload = {
+      updateDevice.run({
         id: deviceId,
         ip: item.ip,
         mac: item.mac || null,
         vendor: item.vendor || 'Apple',
         hostname: item.hostname || item.name || `MAC${macNumber}`,
-        model: item.model || (item.txt?.model) || null,
-        osxvers: item.osxvers || (item.txt?.osxvers) || null,
+        model: item.model || item.txt?.model || null,
+        osxvers: item.osxvers || item.txt?.osxvers || null,
         status: 'online',
         ssh_open: hasSsh,
         is_local: isLocal,
-        open_ports: JSON.stringify(item.openPorts || [])
-      };
-
-      updateDevice.run(payload);
+        open_ports: JSON.stringify(item.openPorts || []),
+        ssh_host_key: item.sshHostKey || null
+      });
     }
   }
 
-  // Marca os demais Macs como offline se não foram vistos
+  // Marca os demais como offline
   if (seenIds.size > 0) {
     const allDevs = db.prepare('SELECT id FROM devices').all();
     const markOffline = db.prepare(`UPDATE devices SET status = 'offline' WHERE id = ?`);
@@ -357,6 +387,51 @@ export function updateDevicesFromScan(scanResults) {
       }
     }
   }
+}
+
+/**
+ * Atualiza um único dispositivo com dados de um scan individual (sem marcar outros como offline)
+ */
+export function updateSingleDeviceFromScan(item) {
+  const macNumber = extractMacNumber(item);
+  const isValidMac = macNumber && ((macNumber >= 402 && macNumber <= 418) || (macNumber >= 302 && macNumber <= 318));
+
+  if (!isValidMac) return null;
+
+  const deviceId = `mac${macNumber}`;
+  const hasSsh = item.openPorts?.some(p => p.port === 22 || (typeof p === 'number' && p === 22)) ? 1 : 0;
+  const isLocal = (item.isLocal || deviceId === 'mac403' || item.ip === '10.153.0.143') ? 1 : 0;
+
+  db.prepare(`
+    UPDATE devices SET
+      ip = @ip,
+      mac_address = @mac,
+      vendor = @vendor,
+      hostname = @hostname,
+      model = @model,
+      osxvers = @osxvers,
+      status = 'online',
+      ssh_open = @ssh_open,
+      is_local = @is_local,
+      open_ports = @open_ports,
+      ssh_host_key = @ssh_host_key,
+      last_seen = CURRENT_TIMESTAMP
+    WHERE id = @id
+  `).run({
+    id: deviceId,
+    ip: item.ip,
+    mac: item.mac || null,
+    vendor: item.vendor || 'Apple',
+    hostname: item.hostname || item.name || `MAC${macNumber}`,
+    model: item.model || item.txt?.model || null,
+    osxvers: item.osxvers || item.txt?.osxvers || null,
+    ssh_open: hasSsh,
+    is_local: isLocal,
+    open_ports: JSON.stringify(item.openPorts || []),
+    ssh_host_key: item.sshHostKey || null
+  });
+
+  return deviceId;
 }
 
 // Database helper functions
@@ -403,7 +478,7 @@ export const routinesRepo = {
 
 export const devicesRepo = {
   getAll: () => db.prepare('SELECT * FROM devices ORDER BY room, number').all(),
-  getByRoom: (room) => db.prepare('SELECT * FROM devices WHERE room = ? ORDER BY row, col').all(),
+  getByRoom: (room) => db.prepare('SELECT * FROM devices WHERE room = ? ORDER BY row, col').all(room),
   getById: (id) => db.prepare('SELECT * FROM devices WHERE id = ?').get(id),
   update: (id, data) => {
     const fields = [];
@@ -470,6 +545,18 @@ export const logsRepo = {
     return logsRepo.getById(id);
   },
   clear: () => db.prepare('DELETE FROM execution_logs').run()
+};
+
+export const scanHistoryRepo = {
+  getAll: (limit = 20) => db.prepare('SELECT * FROM scan_history ORDER BY started_at DESC LIMIT ?').all(limit),
+  start: (subnet) => {
+    const info = db.prepare('INSERT INTO scan_history (subnet, status) VALUES (?, ?)').run(subnet || null, 'running');
+    return info.lastInsertRowid;
+  },
+  finish: (id, { total_scanned, total_found }) => {
+    db.prepare(`UPDATE scan_history SET finished_at = CURRENT_TIMESTAMP, status = 'done', total_scanned = ?, total_found = ? WHERE id = ?`)
+      .run(total_scanned || 0, total_found || 0, id);
+  }
 };
 
 export default db;
